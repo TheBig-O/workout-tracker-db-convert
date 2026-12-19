@@ -1,0 +1,24 @@
+# Reference: typical SQLite-backed Workout Tracker *before* the migration.
+# You do not need this file to run the migration. It is here so the
+# discussion post can show a complete "from" and "to".
+#
+#   docker compose -f docker-compose.sqlite.yml up -d
+
+name: workout-tracker
+
+services:
+  workout-tracker:
+    image: ghcr.io/jovandeginste/workout-tracker:latest
+    container_name: workout-tracker
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      WT_JWT_ENCRYPTION_KEY: ${WT_JWT_ENCRYPTION_KEY:?set WT_JWT_ENCRYPTION_KEY in .env}
+      WT_DATABASE_DRIVER: sqlite
+      WT_DSN: /data/database.db
+    volumes:
+      - wt-data:/data
+
+volumes:
+  wt-data:

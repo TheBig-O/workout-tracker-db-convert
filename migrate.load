@@ -1,0 +1,28 @@
+LOAD DATABASE
+     FROM sqlite:///data/database.db
+     INTO postgresql://postgres@workout-tracker-db:5432/wt
+
+WITH data only, truncate, disable triggers, reset sequences,
+     workers = 1,
+     concurrency = 1,
+     prefetch rows = 100,
+     batch rows = 100,
+     on error stop
+
+CAST type tinyint to boolean drop typemod using tinyint-to-boolean,
+     type integer to integer drop typemod,
+     type numeric to numeric drop typemod,
+     type float to float drop typemod,
+     type real to float drop typemod,
+     type text to text drop typemod,
+     type varchar to text drop typemod
+
+SET PostgreSQL PARAMETERS
+     maintenance_work_mem to '128MB',
+     work_mem to '12MB'
+
+BEFORE LOAD DO
+     $$ SET session_replication_role = replica; $$;
+
+AFTER LOAD DO
+     $$ SET session_replication_role = origin; $$;

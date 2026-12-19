@@ -1,0 +1,62 @@
+# Workout Tracker on PostgreSQL
+# https://github.com/jovandeginste/workout-tracker
+#
+# Copy this next to a .env (see comments below), then:
+#   docker compose up -d
+#
+# Compose project name becomes the Docker network prefix. With `name:` set
+# here, `docker network ls` will show:
+#   workout-tracker-pg_workout-tracker
+# Put that value in migrate.sh as NETWORK.
+
+name: workout-tracker-pg
+
+services:
+  workout-tracker-db:
+    image: postgres:16-alpine
+    container_name: workout-tracker-db
+    restart: unless-stopped
+    environment:
+      # This user is a superuser. migrate.sh must connect as this user so it
+      # can TRUNCATE, disable triggers, and reset sequences.
+      POSTGRES_USER: wt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: wt
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wt -d wt"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - workout-tracker
+
+  workout-tracker:
+    image: ghcr.io/jovandeginste/workout-tracker:latest
+    container_name: workout-tracker
+    restart: unless-stopped
+    depends_on:
+      workout-tracker-db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      WT_JWT_ENCRYPTION_KEY: ${WT_JWT_ENCRYPTION_KEY:?set WT_JWT_ENCRYPTION_KEY in .env}
+      WT_DATABASE_DRIVER: postgres
+      # Compose interpolates ${POSTGRES_PASSWORD} into this string.
+      WT_DSN: "host=workout-tracker-db user=wt password=${POSTGRES_PASSWORD} dbname=wt port=5432 sslmode=disable TimeZone=UTC"
+    volumes:
+      # Keep this even after leaving SQLite. GPX/FIT uploads and other
+      # files live here. Only database.db moves into Postgres.
+      - wt-data:/data
+    networks:
+      - workout-tracker
+
+volumes:
+  pgdata:
+  wt-data:
+
+networks:
+  workout-tracker:
+    name: workout-tracker-pg_workout-tracker
